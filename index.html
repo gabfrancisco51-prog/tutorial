@@ -18,6 +18,7 @@
       min-height: 100vh;
     }
 
+    /* Main container */
     .course-wrapper {
       max-width: 1400px;
       margin: 0 auto;
@@ -27,6 +28,7 @@
       box-shadow: 0 20px 60px rgba(0,0,0,0.3);
     }
 
+    /* Header */
     .course-header {
       background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
       color: white;
@@ -45,12 +47,14 @@
       opacity: 0.9;
     }
 
+    /* Main content area */
     .course-content {
       display: flex;
       flex-wrap: wrap;
       gap: 0;
     }
 
+    /* Video player area */
     .video-area {
       flex: 2;
       min-width: 300px;
@@ -60,7 +64,7 @@
 
     .video-container {
       position: relative;
-      padding-bottom: 56.25%;
+      padding-bottom: 56.25%; /* 16:9 aspect ratio */
       height: 0;
       overflow: hidden;
       background: #000;
@@ -78,6 +82,7 @@
       border-radius: 16px;
     }
 
+    /* Steps sidebar */
     .steps-sidebar {
       flex: 1;
       min-width: 300px;
@@ -179,6 +184,7 @@
       color: white;
     }
 
+    /* Progress bar */
     .progress-section {
       background: #f1f5f9;
       padding: 20px 30px;
@@ -209,6 +215,7 @@
       font-weight: 500;
     }
 
+    /* Navigation buttons */
     .nav-buttons {
       display: flex;
       gap: 15px;
@@ -239,6 +246,7 @@
       cursor: not-allowed;
     }
 
+    /* Completion badge */
     .completion-badge {
       text-align: center;
       margin-top: 15px;
@@ -255,17 +263,6 @@
       animation: fadeIn 0.5s ease;
     }
 
-    .reset-btn {
-      background: #ef4444;
-      border-color: #ef4444;
-      color: white;
-    }
-
-    .reset-btn:hover:not(:disabled) {
-      background: #dc2626;
-      transform: translateY(-2px);
-    }
-
     @keyframes fadeIn {
       from {
         opacity: 0;
@@ -277,6 +274,7 @@
       }
     }
 
+    /* Responsive */
     @media (max-width: 768px) {
       .course-header h1 {
         font-size: 1.5rem;
@@ -291,6 +289,7 @@
       }
     }
 
+    /* Current video label */
     .current-label {
       margin-top: 15px;
       text-align: center;
@@ -310,14 +309,14 @@
     <div class="video-area">
       <div class="video-container">
         <iframe id="youtubePlayer" 
-                src="https://www.youtube.com/embed/wyCWZaJxfTw?modestbranding=1&rel=0&showinfo=0&controls=1&origin=https://localhost" 
+                src="https://www.youtube.com/embed/wyCWZaJxfTw?enablejsapi=1&modestbranding=1&rel=0&showinfo=0" 
                 frameborder="0" 
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" 
                 allowfullscreen>
         </iframe>
       </div>
       <div class="current-label">
-        🎯 Currently playing: <span id="currentStepTitle">Step 1: Getting Started</span>
+        🎯 Currently playing: <span id="currentStepTitle">Step 1</span>
       </div>
     </div>
 
@@ -335,7 +334,6 @@
     <div class="nav-buttons">
       <button class="nav-btn" id="prevBtn" disabled>◀ Previous Step</button>
       <button class="nav-btn" id="nextBtn">Next Step ▶</button>
-      <button class="nav-btn reset-btn" id="resetBtn">⟳ Reset Progress</button>
     </div>
     <div class="completion-badge" id="completionBadge">
       🎉 Congratulations! You've completed all steps! 🎉
@@ -351,6 +349,7 @@
       title: "Step 1: Getting Started",
       description: "Introduction and basic setup for beginners",
       videoId: "wyCWZaJxfTw",
+      url: "https://www.youtube.com/watch?v=wyCWZaJxfTw",
       completed: false
     },
     {
@@ -358,6 +357,7 @@
       title: "Step 2: Core Concepts",
       description: "Learn the fundamental concepts and techniques",
       videoId: "XLqhOEzpWyo",
+      url: "https://www.youtube.com/watch?v=XLqhOEzpWyo",
       completed: false
     },
     {
@@ -365,11 +365,91 @@
       title: "Step 3: Advanced Techniques",
       description: "Master advanced methods and best practices",
       videoId: "3Ym7X_wCsPQ",
+      url: "https://www.youtube.com/watch?v=3Ym7X_wCsPQ",
       completed: false
     }
   ];
 
-  let currentStepIndex = 0;
+  let currentStepIndex = 0; // 0-based index
+  let player; // YouTube IFrame API player instance
+  let playerReady = false;
+  let playTimeout = null;
+
+  // Load YouTube IFrame API
+  function loadYouTubeAPI() {
+    const tag = document.createElement('script');
+    tag.src = "https://www.youtube.com/iframe_api";
+    const firstScriptTag = document.getElementsByTagName('script')[0];
+    firstScriptTag.parentNode.insertBefore(tag, firstScriptTag);
+  }
+
+  // Called by YouTube API when ready
+  function onYouTubeIframeAPIReady() {
+    const currentVideo = courseSteps[currentStepIndex];
+    player = new YT.Player('youtubePlayer', {
+      height: '100%',
+      width: '100%',
+      videoId: currentVideo.videoId,
+      playerVars: {
+        'modestbranding': 1,
+        'rel': 0,
+        'showinfo': 0,
+        'controls': 1,
+        'autoplay': 0,
+        'enablejsapi': 1
+      },
+      events: {
+        'onReady': onPlayerReady,
+        'onStateChange': onPlayerStateChange
+      }
+    });
+  }
+
+  function onPlayerReady(event) {
+    playerReady = true;
+    // Optional: Auto-play could be enabled, but let's keep it user-initiated
+  }
+
+  function onPlayerStateChange(event) {
+    // When video ends, auto-mark as complete and suggest next step
+    if (event.data === YT.PlayerState.ENDED) {
+      const currentStep = courseSteps[currentStepIndex];
+      if (!currentStep.completed) {
+        markStepCompleted(currentStepIndex);
+        updateProgress();
+        renderSteps();
+        
+        // If there's a next step, show notification (optional)
+        if (currentStepIndex < courseSteps.length - 1) {
+          // Brief visual hint: change next button style temporarily
+          const nextBtn = document.getElementById('nextBtn');
+          nextBtn.style.animation = 'pulse 0.5s ease';
+          setTimeout(() => {
+            nextBtn.style.animation = '';
+          }, 500);
+        } else {
+          // All steps completed
+          checkAllCompleted();
+        }
+      }
+    }
+  }
+
+  // Helper to mark step as completed
+  function markStepCompleted(index) {
+    if (!courseSteps[index].completed) {
+      courseSteps[index].completed = true;
+      // Save to localStorage
+      saveProgress();
+    }
+  }
+
+  // Save progress to localStorage
+  function saveProgress() {
+    const progressData = courseSteps.map(step => step.completed);
+    localStorage.setItem('lmsCourseProgress', JSON.stringify(progressData));
+    localStorage.setItem('lmsCurrentStep', currentStepIndex);
+  }
 
   // Load progress from localStorage
   function loadProgress() {
@@ -386,13 +466,6 @@
     if (savedStep !== null && savedStep >= 0 && savedStep < courseSteps.length) {
       currentStepIndex = parseInt(savedStep);
     }
-  }
-
-  // Save progress to localStorage
-  function saveProgress() {
-    const progressData = courseSteps.map(step => step.completed);
-    localStorage.setItem('lmsCourseProgress', JSON.stringify(progressData));
-    localStorage.setItem('lmsCurrentStep', currentStepIndex);
   }
 
   // Update progress bar and percentage
@@ -413,6 +486,14 @@
     }
   }
 
+  // Check if all steps completed (for badge)
+  function checkAllCompleted() {
+    const allCompleted = courseSteps.every(step => step.completed);
+    if (allCompleted) {
+      document.getElementById('completionBadge').classList.add('show');
+    }
+  }
+
   // Load a specific step by index
   function loadStep(index) {
     if (index < 0 || index >= courseSteps.length) return;
@@ -420,11 +501,15 @@
     currentStepIndex = index;
     const step = courseSteps[currentStepIndex];
     
-    // Update video player - simple iframe src change
-    const iframe = document.getElementById('youtubePlayer');
-    if (iframe) {
-      // Add autoplay parameter to make it play automatically when changing steps
-      iframe.src = `https://www.youtube.com/embed/${step.videoId}?modestbranding=1&rel=0&showinfo=0&controls=1&autoplay=1&origin=${window.location.origin}`;
+    // Update video player
+    if (player && playerReady) {
+      player.loadVideoById(step.videoId);
+    } else {
+      // Fallback: update iframe src directly
+      const iframe = document.getElementById('youtubePlayer');
+      if (iframe) {
+        iframe.src = `https://www.youtube.com/embed/${step.videoId}?enablejsapi=1&modestbranding=1&rel=0&showinfo=0&autoplay=0`;
+      }
     }
     
     // Update current step title display
@@ -440,19 +525,18 @@
     saveProgress();
   }
 
-  // Mark current step as completed
+  // Mark current step as completed (manual check)
   function markCurrentAsCompleted() {
     if (!courseSteps[currentStepIndex].completed) {
-      courseSteps[currentStepIndex].completed = true;
+      markStepCompleted(currentStepIndex);
       updateProgress();
       renderSteps();
-      saveProgress();
       
-      // If not the last step, auto-advance after a short delay
+      // Automatically move to next step if available
       if (currentStepIndex < courseSteps.length - 1) {
         setTimeout(() => {
           goToNextStep();
-        }, 1000);
+        }, 800);
       } else {
         checkAllCompleted();
       }
@@ -462,7 +546,11 @@
   // Go to next step
   function goToNextStep() {
     if (currentStepIndex < courseSteps.length - 1) {
-      // Don't automatically mark as completed - let user watch first
+      // Optional: mark current as completed if not already (auto-complete on navigation)
+      if (!courseSteps[currentStepIndex].completed) {
+        markStepCompleted(currentStepIndex);
+        updateProgress();
+      }
       loadStep(currentStepIndex + 1);
     }
   }
@@ -474,18 +562,6 @@
     }
   }
 
-  // Reset all progress
-  function resetProgress() {
-    if (confirm('Are you sure you want to reset all progress? All completed steps will be marked as incomplete.')) {
-      courseSteps.forEach(step => step.completed = false);
-      currentStepIndex = 0;
-      updateProgress();
-      loadStep(0);
-      renderSteps();
-      saveProgress();
-    }
-  }
-
   // Update previous/next buttons state
   function updateNavButtons() {
     const prevBtn = document.getElementById('prevBtn');
@@ -493,14 +569,6 @@
     
     prevBtn.disabled = currentStepIndex === 0;
     nextBtn.disabled = currentStepIndex === courseSteps.length - 1;
-  }
-
-  // Check if all steps completed (for badge)
-  function checkAllCompleted() {
-    const allCompleted = courseSteps.every(step => step.completed);
-    if (allCompleted) {
-      document.getElementById('completionBadge').classList.add('show');
-    }
   }
 
   // Render steps list with status badges
@@ -519,30 +587,31 @@
         <div class="step-title">${step.title}</div>
         <div class="step-description">${step.description}</div>
         <div class="step-status">${step.completed ? '✓ Completed' : '📺 Not started'}</div>
-        <button class="mark-complete-btn" style="margin-top: 10px; padding: 5px 12px; background: #10b981; color: white; border: none; border-radius: 8px; cursor: pointer; font-size: 0.75rem; font-weight: 500;">${step.completed ? '✓ Completed' : 'Mark as Complete'}</button>
       `;
       
-      // Add click event for the step card (to load video)
       stepCard.addEventListener('click', (e) => {
-        // Don't trigger if clicking the button
-        if (e.target.classList.contains('mark-complete-btn')) {
-          e.stopPropagation();
-          if (!courseSteps[idx].completed) {
-            courseSteps[idx].completed = true;
-            updateProgress();
-            renderSteps();
-            saveProgress();
-            if (idx === currentStepIndex && idx < courseSteps.length - 1) {
-              setTimeout(() => goToNextStep(), 500);
-            }
-          }
-          return;
-        }
+        e.stopPropagation();
         loadStep(idx);
       });
       
       stepsContainer.appendChild(stepCard);
     });
+  }
+
+  // Reset all progress (optional, but let's add reset functionality)
+  function resetAllProgress() {
+    if (confirm('Are you sure you want to reset all progress? All completed steps will be marked as incomplete.')) {
+      courseSteps.forEach(step => step.completed = false);
+      currentStepIndex = 0;
+      updateProgress();
+      loadStep(0);
+      renderSteps();
+      saveProgress();
+      // Reload the video
+      if (player && playerReady) {
+        player.loadVideoById(courseSteps[0].videoId);
+      }
+    }
   }
 
   // Initialize page
@@ -553,10 +622,12 @@
     updateNavButtons();
     checkAllCompleted();
     
+    // Load YouTube API
+    loadYouTubeAPI();
+    
     // Set up button event listeners
     document.getElementById('prevBtn').addEventListener('click', goToPrevStep);
     document.getElementById('nextBtn').addEventListener('click', goToNextStep);
-    document.getElementById('resetBtn').addEventListener('click', resetProgress);
     
     // Keyboard shortcuts: left/right arrows for navigation
     document.addEventListener('keydown', (e) => {
@@ -567,17 +638,33 @@
       }
     });
     
-    // Make sure the first video is loaded properly
-    const step = courseSteps[currentStepIndex];
-    const iframe = document.getElementById('youtubePlayer');
-    if (iframe && iframe.src.indexOf(step.videoId) === -1) {
-      iframe.src = `https://www.youtube.com/embed/${step.videoId}?modestbranding=1&rel=0&showinfo=0&controls=1&origin=${window.location.origin}`;
-    }
-    document.getElementById('currentStepTitle').textContent = step.title;
+    // Add a small CSS animation keyframes for pulse effect
+    const styleSheet = document.createElement("style");
+    styleSheet.textContent = `
+      @keyframes pulse {
+        0% { transform: scale(1); background: #667eea; color: white; }
+        50% { transform: scale(1.05); background: #764ba2; color: white; }
+        100% { transform: scale(1); background: #667eea; color: white; }
+      }
+    `;
+    document.head.appendChild(styleSheet);
+    
+    // If YouTube API fails to load quickly, set a fallback timer to ensure iframe loads
+    setTimeout(() => {
+      if (!playerReady && courseSteps[currentStepIndex]) {
+        const iframe = document.getElementById('youtubePlayer');
+        if (iframe && iframe.src.indexOf(courseSteps[currentStepIndex].videoId) === -1) {
+          iframe.src = `https://www.youtube.com/embed/${courseSteps[currentStepIndex].videoId}?enablejsapi=1&modestbranding=1&rel=0&showinfo=0`;
+        }
+      }
+    }, 2000);
   }
   
-  // Start the app when page loads
+  // When window loads, start
   window.addEventListener('load', init);
+  
+  // Fallback function for YouTube API (just in case)
+  window.onYouTubeIframeAPIReady = onYouTubeIframeAPIReady;
 </script>
 </body>
 </html>
